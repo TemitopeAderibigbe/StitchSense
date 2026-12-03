@@ -38,6 +38,14 @@
   #debug { font-size:13px; color:var(--sub); white-space:pre-wrap; }
   .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   .legend { font-size:14px; color:var(--sub); margin-top:6px; }
+  #activity { margin-bottom:12px; }
+  #activity .label { font-size:13px; text-transform:uppercase; letter-spacing:1px; color:var(--sub); }
+  #activity .now { font-size:34px; font-weight:800; margin:2px 0 10px; }
+  .bar { display:grid; grid-template-columns: 110px 1fr 44px; align-items:center; gap:8px; font-size:14px; margin:4px 0; }
+  .bar .track { height:12px; background:var(--bg); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .bar .fill { height:100%; background:var(--ink); }
+  .bar.top .fill { background:var(--safe); }
+  .tag.other { background:#ecebe5; color:var(--sub); }
 </style>
 </head>
 <body>
@@ -55,13 +63,18 @@
     <div class="legend">Black line: upper-back tilt from vertical (°). Dotted: your standing angle θ₀. Dashed: risk line θ₀ + 50°.</div>
   </section>
   <section>
+    <div id="activity" class="card" hidden>
+      <div class="label">Current activity (classifier)</div>
+      <div class="now" id="actnow">—</div>
+      <div id="actbars"></div>
+    </div>
     <div id="verdict"><div class="big">—</div><div class="small">Calibrate, then lift</div></div>
     <div class="counts">
       <div>Safe lifts<b id="nsafe">0</b></div>
       <div>Risky lifts<b id="nrisk">0</b></div>
     </div>
     <div class="card" style="margin-top:12px">
-      <table><thead><tr><th>#</th><th>Result</th><th>Bend above standing</th></tr></thead><tbody id="lifts"></tbody></table>
+      <table><thead><tr><th>#</th><th>Rule (50°)</th><th id="modelhead" hidden>Classifier</th><th>Bend</th></tr></thead><tbody id="lifts"></tbody></table>
     </div>
   </section>
   <section class="card" style="grid-column:1/-1">
@@ -111,8 +124,28 @@ async function tick() {
     const lifts = s.lifts;
     $('nsafe').textContent = lifts.filter(l => l.label === 'SAFE').length;
     $('nrisk').textContent = lifts.filter(l => l.label === 'RISKY').length;
+    const hasModel = !!s.model;
+    $('modelhead').hidden = !hasModel;
+    const modelCell = l => {
+      if (!hasModel) return '';
+      if (!l.model) return '<td><span class="tag other">…</span></td>';
+      const cls = (l.model === 'RISKY' || l.model === 'SAFE') ? l.model : 'other';
+      const txt = l.model === 'RISKY' ? 'RISKY (stoop)' : l.model === 'SAFE' ? 'SAFE (squat)' : (l.model_label || l.model).replace(/_/g, ' ');
+      return `<td><span class="tag ${cls}">${txt}</span></td>`;
+    };
     $('lifts').innerHTML = lifts.slice().reverse().map(l =>
-      `<tr><td>${l.n}</td><td><span class="tag ${l.label}">${l.label === 'RISKY' ? 'RISKY (stoop)' : 'SAFE (squat)'}</span></td><td>${l.rise.toFixed(0)}°</td></tr>`).join('');
+      `<tr><td>${l.n}</td><td><span class="tag ${l.label}">${l.label === 'RISKY' ? 'RISKY (stoop)' : 'SAFE (squat)'}</span></td>${modelCell(l)}<td>${l.rise.toFixed(0)}°</td></tr>`).join('');
+    $('activity').hidden = !hasModel;
+    if (hasModel) {
+      const m = s.model, nice = a => a ? a.replace(/_/g, ' ') : '—';
+      $('actnow').textContent = m.waiting_for === 'calibration' ? 'calibrate first' :
+        (!m.sensors.acc || !m.sensors.gyro) ? 'needs accelerometer + gyroscope' : nice(m.activity);
+      const top = m.activity;
+      $('actbars').innerHTML = m.classes.map(c => {
+        const p = (m.probs && m.probs[c]) || 0;
+        return `<div class="bar ${c === top ? 'top' : ''}"><span>${nice(c)}</span><span class="track"><span class="fill" style="display:block;width:${(p * 100).toFixed(0)}%"></span></span><span>${(p * 100).toFixed(0)}%</span></div>`;
+      }).join('');
+    }
     const v = $('verdict');
     if (lifts.length) {
       const l = lifts[lifts.length - 1];
@@ -125,7 +158,8 @@ async function tick() {
     lastN = lifts.length;
     $('debug').textContent = 'Classifying phone: ' + (s.device || 'none yet') + '\nPhones seen: ' +
       (Object.entries(s.devices).map(([k, d]) => `${k}  (${d.source || 'no orientation/gravity'}, ${d.n} samples, last ${d.age_s}s ago)`).join('\n              ') || 'none') +
-      '\nSensors in last push: ' + (s.payload_names.join(', ') || '—');
+      '\nSensors in last push: ' + (s.payload_names.join(', ') || '—') +
+      '\nClassifier: ' + (s.model ? 'loaded (' + s.model.classes.join(', ') + ')' : 'off (threshold rule only)');
   } catch (e) { $('status').textContent = 'lost connection to laptop server'; }
   setTimeout(tick, 250);
 }

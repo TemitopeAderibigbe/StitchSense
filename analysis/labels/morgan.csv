@@ -1,0 +1,16 @@
+start_s,end_s,activity
+27.0,28.9,calibrate
+18.0,22.5,standing
+27.0,28.9,standing
+39.61,41.8,squat_lift
+42.56,45.13,squat_lift
+46.23,48.77,squat_lift
+49.71,51.96,squat_lift
+53.08,55.4,squat_lift
+56.45,58.63,putdown
+61.57,63.87,stoop_lift
+64.72,67.06,stoop_lift
+67.88,70.21,stoop_lift
+71.11,73.28,stoop_lift
+74.29,76.2,stoop_lift
+76.99,78.85,stoop_lift

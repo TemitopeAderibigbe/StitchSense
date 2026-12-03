@@ -6,8 +6,9 @@ StitchSense classifies each lift as **safe (squat)** or **risky (stoop)** from t
 
 | Folder | What it is |
 |---|---|
-| [`analysis/`](analysis/) | Jupyter notebook. Goes from raw phone recordings to every result and figure. |
-| [`live_demo/`](live_demo/) | Real-time demo. The phone streams to a laptop, which shows SAFE or RISKY after each lift. |
+| [`analysis/`](analysis/) | Jupyter notebooks. Part 1: the threshold rule. Part 2: the activity classifier. They go from raw phone recordings to every result and figure. |
+| [`live_demo/`](live_demo/) | Real-time demo. The phone streams to a laptop, which shows SAFE or RISKY after each lift, plus the classifier's current activity. |
+| [`docs/recording_protocol.md`](docs/recording_protocol.md) | How to record and label new activity data. |
 | [`docs/figures/`](docs/figures/) | Key figures used below. |
 
 ## Results so far
@@ -19,6 +20,15 @@ Four people, 43 scored lifts (21 squats, 22 stoops), labeled from the scripted l
 - Squats bend at most **44°** past each person's standing angle and stoops at least **60°**. The cutoff, **50°**, sits in the middle of that gap.
 
 ![Bend above standing for every lift, four people](docs/figures/fig4_across_people.png)
+
+## Part 2: activity classifier (in progress)
+
+Feedback from our TA and mentor: two activities make the task too easy. We're expanding to classify **continuous activity**, closer to how a worker actually moves: `standing`, `walking`, `squat_lift`, `stoop_lift`, and (exploratory) `bend_no_lift`. A single angle cutoff can't separate these, so [`analysis/activity_classifier.ipynb`](analysis/activity_classifier.ipynb) trains a random forest on 2-second windows of tilt, acceleration and rotation, evaluated with LOSO against the part 1 rule as a baseline.
+
+Status with the current data (standing, squat lift, stoop lift):
+- Upper-back random forest: **43 / 43** lifts and 97.6% of windows correct (LOSO). The threshold rule gets 100% of windows, so on these three easy-to-separate activities the simple rule is enough.
+- The classifier's value is the activities the rule can't express: walking and bending without lifting. Those recordings are next ([protocol](docs/recording_protocol.md)).
+- The live demo runs the exported model alongside the rule.
 
 ## Method
 
@@ -56,6 +66,8 @@ For a live run, point Sensor Logger's HTTP Push at the URL `live_demo.py` prints
 `analysis/data/<person>/<position>/Orientation.csv` holds raw Sensor Logger exports (about 100 Hz) from three phone positions: upper back, lower back and front of pelvis. The pilot (10/24) has the upper back only. Morgan's lower-back phone stopped logging during her trial. Trial videos are kept out of this repo.
 
 ## Limitations
+
+- The activity classifier has only standing, squat lift and stoop lift so far. Walking and bending without lifting still need to be recorded.
 
 - Four people so far. At the edges the margins are a few degrees, so more participants will show whether 50° holds.
 - In the recorded trials a teammate held the back phones in place by hand. Testing in the loose vest is next.
