@@ -24,7 +24,7 @@ Four people, 43 scored lifts (21 squats, 22 stoops), labeled from the scripted l
 
 ## Part 2: activity classifier (in progress)
 
-Feedback from our TA and mentor: two activities make the task too easy. We're expanding to classify **continuous activity**, closer to how a worker actually moves: `standing`, `walking`, `squat_lift`, `stoop_lift`, and (exploratory) `bend_no_lift`. A single angle cutoff can't separate these, so [`analysis/activity_classifier.ipynb`](analysis/activity_classifier.ipynb) trains a random forest on 2-second windows of tilt, acceleration and rotation, evaluated with LOSO against the part 1 rule as a baseline.
+Feedback from our TA and mentor: two activities make the task too easy. We're expanding to classify **continuous activity**, closer to how a worker actually moves: `standing`, `walking`, `squat_lift` and `stoop_lift`. (We dropped bending without lifting: a back-mounted phone measures posture, not load, so it can't tell whether the hands hold anything.) A single angle cutoff can't separate these, so [`analysis/activity_classifier.ipynb`](analysis/activity_classifier.ipynb) trains a random forest on 2-second windows of tilt, acceleration and rotation, evaluated with LOSO against the part 1 rule as a baseline.
 
 Status (11/5 trials plus Chamon's and Temmy's 12/3 live-demo sessions):
 
@@ -36,7 +36,7 @@ Status (11/5 trials plus Chamon's and Temmy's 12/3 live-demo sessions):
 - **The rule is better at judging risk; the classifier is better at recognizing the activity.** The rule can't say "walking" at all. So the live demo uses each for what it's good at: the rule gives the SAFE/RISKY verdict, and the classifier shows the current activity.
 - **Walking** now comes from two people. Chamon's walking is recognized by a model that learned walking only from Temmy (100% of his windows). The reverse is weaker (about half of Temmy's walking windows), so more people walking will help.
 - **Weak spots:** Temmy's 12/3 squats lean further than anyone else's and get mistaken for stoops when he's held out, and a stoop held for several seconds can look like a squat.
-- **Next:** more people walking, and bending without lifting ([protocol](docs/recording_protocol.md)). A live session becomes training data with `live_demo/log_to_csv.py`.
+- **Next:** walking from more people ([protocol](docs/recording_protocol.md)). A live session becomes training data with `live_demo/log_to_csv.py`.
 
 ## Method
 
@@ -75,7 +75,8 @@ For a live run, point Sensor Logger's HTTP Push at the URL `live_demo.py` prints
 
 ## Limitations
 
-- The activity classifier has walking from two people and no bending without lifting yet.
+- The activity classifier has walking from two people.
+- The phones measure posture, not load: they can't tell how heavy an object is, or whether one is being held at all.
 
 - Four people so far. At the edges the margins are only about 4°, so more participants will show whether 55° holds.
 - In the recorded trials a teammate held the back phones in place by hand. Testing in the loose vest is next.
