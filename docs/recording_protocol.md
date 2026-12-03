@@ -41,4 +41,12 @@ If time allows, do the whole script twice per person. More people beats more rep
    ...
    ```
    Times are seconds on the **upper-back phone's** clock (its `seconds_elapsed` column). Use the video to find what happened, and `plot_labels('<name>')` in the notebook to line each range up with the tilt and acceleration. For lifts, cover just the bend itself (from leaving upright to back upright). Leave unclear moments unlabeled.
-4. Add the name to `PEOPLE` in the notebook and click **Run All**.
+4. Add the recording to `RECORDINGS` in the notebook (for example `'rachel_1205': 'rachel'`) and click **Run All**.
+
+## Quick alternative: record through the live demo
+
+For upper-back-only data (for example a walking sample), just run the live demo while the person does the activities. Every push is saved to `live_log_<date>_<time>.jsonl`. Convert it with:
+```
+py live_demo/log_to_csv.py live_demo/live_log_<date>_<time>.jsonl analysis/data/<recording>/upper
+```
+Then label it as in step 3. Note the times of each activity while recording: that's much easier than working them out afterward.

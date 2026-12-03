@@ -5,7 +5,7 @@
 | `StitchSense_analysis.ipynb` | Part 1: the threshold rule (bend past standing ≥ 50° = risky stoop), with LOSO. |
 | `activity_classifier.ipynb` | Part 2: a random-forest activity classifier on 2-second windows from all three phones (standing, squat lift, stoop lift; walking and bending without lifting once recorded), compared against the part 1 rule. It exports the model the live demo uses. |
 
-Data: `data/<person>/<phone>/` holds each phone's `Orientation.csv`, `Accelerometer.csv` and `Gyroscope.csv`. `labels/<person>.csv` lists what was happening when (see `docs/recording_protocol.md`).
+Data: `data/<recording>/<phone>/` holds each phone's `Orientation.csv`, `Accelerometer.csv` and `Gyroscope.csv`. `labels/<recording>.csv` lists what was happening when (see `docs/recording_protocol.md`). `chamon_1203` is a walking sample converted from a live-demo log with `live_demo/log_to_csv.py`. In the notebook, `RECORDINGS` maps each recording to its person, so leave-one-subject-out hides all of a person's recordings together.
 
 Running the notebooks (Windows + VS Code):
 

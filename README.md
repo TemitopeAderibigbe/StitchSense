@@ -25,10 +25,10 @@ Four people, 43 scored lifts (21 squats, 22 stoops), labeled from the scripted l
 
 Feedback from our TA and mentor: two activities make the task too easy. We're expanding to classify **continuous activity**, closer to how a worker actually moves: `standing`, `walking`, `squat_lift`, `stoop_lift`, and (exploratory) `bend_no_lift`. A single angle cutoff can't separate these, so [`analysis/activity_classifier.ipynb`](analysis/activity_classifier.ipynb) trains a random forest on 2-second windows of tilt, acceleration and rotation, evaluated with LOSO against the part 1 rule as a baseline.
 
-Status with the current data (standing, squat lift, stoop lift):
-- Upper-back random forest: **43 / 43** lifts and 97.6% of windows correct (LOSO). The threshold rule gets 100% of windows, so on these three easy-to-separate activities the simple rule is enough.
-- The classifier's value is the activities the rule can't express: walking and bending without lifting. Those recordings are next ([protocol](docs/recording_protocol.md)).
-- The live demo runs the exported model alongside the rule.
+Status with the current data (11/5 trials plus one walking sample from Chamon, recorded through the live demo on 12/3):
+- Upper-back random forest: **43 / 43** lifts correct (LOSO). On standing, squat and stoop, the threshold rule is just as good, because those three are easy to separate.
+- Walking is now in the model, so the live demo recognizes it. It can't be validated yet: with only one person's walking, LOSO has no other walking to learn from. More people walking, plus bending without lifting, are next ([protocol](docs/recording_protocol.md)).
+- The live demo runs the exported model alongside the rule. A live session can be added as training data with `live_demo/log_to_csv.py`.
 
 ## Method
 
@@ -67,7 +67,7 @@ For a live run, point Sensor Logger's HTTP Push at the URL `live_demo.py` prints
 
 ## Limitations
 
-- The activity classifier has only standing, squat lift and stoop lift so far. Walking and bending without lifting still need to be recorded.
+- The activity classifier has walking from only one person, and no bending without lifting yet.
 
 - Four people so far. At the edges the margins are a few degrees, so more participants will show whether 50° holds.
 - In the recorded trials a teammate held the back phones in place by hand. Testing in the loose vest is next.
