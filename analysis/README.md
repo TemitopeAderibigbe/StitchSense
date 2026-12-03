@@ -1,6 +1,13 @@
-# Analysis notebook
+# Analysis notebooks
 
-Running the StitchSense notebook (Windows + VS Code).
+| Notebook | What it does |
+|---|---|
+| `StitchSense_analysis.ipynb` | Part 1: the threshold rule (bend past standing ≥ 50° = risky stoop), with LOSO. |
+| `activity_classifier.ipynb` | Part 2: a random-forest activity classifier on 2-second windows from all three phones (standing, squat lift, stoop lift; walking and bending without lifting once recorded), compared against the part 1 rule. It exports the model the live demo uses. |
+
+Data: `data/<person>/<phone>/` holds each phone's `Orientation.csv`, `Accelerometer.csv` and `Gyroscope.csv`. `labels/<person>.csv` lists what was happening when (see `docs/recording_protocol.md`).
+
+Running the notebooks (Windows + VS Code):
 
 The notebook already has its results saved in it, so you can open it and read it without running anything. To run it yourself:
 
@@ -15,7 +22,7 @@ The notebook already has its results saved in it, so you can open it and read it
 ## Each time
 
 1. In VS Code, use File → Open Folder and choose this `analysis` folder (or the whole repo; the notebook runs from its own folder either way, so it can find `data/`).
-2. Click `StitchSense_analysis.ipynb`.
+2. Click `StitchSense_analysis.ipynb` (or `activity_classifier.ipynb`).
 3. Top right, click **Select Kernel** → **Python Environments** → choose your Python (the same one `py` uses).
 4. Click **Run All** at the top. Each cell runs in order and shows its table or plot underneath.
 
@@ -31,6 +38,7 @@ The notebook already has its results saved in it, so you can open it and read it
 - **`ModuleNotFoundError`:** the kernel is a different Python from the one you installed into. Pick another kernel (step 3), or run the install command again.
 - **`FileNotFoundError: data/...`:** the notebook isn't running from the `analysis` folder. Open the `analysis` folder itself and run again.
 - **"found X lifts, expected Y":** a trial's window or lift list doesn't match its recording. See step 10 in the notebook.
+- **`No module named 'sklearn'`:** run the install command again; part 2 needs scikit-learn.
 
 ## No VS Code? Google Colab works too
 

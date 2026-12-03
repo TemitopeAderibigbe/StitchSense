@@ -3,6 +3,10 @@
 The upper-back phone streams to a laptop over Wi-Fi. The laptop classifies each lift as it happens and shows SAFE or RISKY in a browser.
 You only need Python 3.8 or newer on the laptop. Nothing else to install.
 
+It runs two classifiers side by side:
+- **Threshold rule:** bend past standing ≥ 50° = risky. This is the main SAFE/RISKY verdict.
+- **Activity classifier:** the random forest from `analysis/activity_classifier.ipynb`, saved in `model/activity_model.json`. It shows the current activity and its own call for every lift. It runs in plain Python (`features.py`), so there's still nothing to install. Use `--no-model` to turn it off.
+
 **Windows:** type `py` instead of `python3` in every command below (for example `py live_demo.py`).
 **Mac:** use `python3` as written.
 
@@ -15,7 +19,7 @@ Open http://localhost:8000 in a browser. In a second terminal:
 ```
 python3 replay_phone.py sample_trial --calibrate-at 51 --start 45
 ```
-That replays Temmy's 11/5 trial in real time. It should end with 5 safe squats, then the bag put-down and 6 stoops all flagged risky.
+That replays Temmy's 11/5 trial in real time. It should end with 5 safe squats, then the bag put-down and 6 stoops all flagged risky, with the classifier column agreeing.
 
 ## 2. Same network
 
@@ -35,7 +39,7 @@ It prints a line like `Phone push URL:  http://172.20.10.3:8000/data`.
 
 - Settings (gear icon) → **Data Streaming** → turn on **HTTP Push**, and paste the push URL from step 3.
   (If your version labels it differently, look for "HTTP Push" or "Push URL".)
-- In the sensor list, make sure **Orientation** is on. Gravity also works as a backup.
+- In the sensor list, make sure **Orientation**, **Accelerometer** and **Gyroscope** are on. The rule only needs orientation (gravity works as a backup), but the activity classifier needs all three. The bottom panel shows which sensors arrive.
 - Press record. Data streams while the phone is recording.
 
 The bottom panel of the dashboard shows which phones it is hearing from and which sensors arrive. If it says "waiting for phone data", check the network and the URL.
@@ -60,3 +64,11 @@ Every push is also saved to `live_log_<date>.jsonl`, so a live run can still be 
 - rise = peak − theta0. If rise ≥ 50°, the lift is RISKY (stoop). Otherwise it is SAFE (squat)
 
 Each lift appears about one batch (around 1 s) after you start standing back up.
+
+## The activity classifier
+
+- Every 0.5 s, the last 2 s of upper-back data becomes 16 features (tilt, tilt above standing, tilt speed, acceleration and rotation statistics: see `features.py`) and goes through the random forest.
+- The "Current activity" panel shows the majority of the last 3 windows, with the forest's confidence for each activity.
+- For each lift, the windows centered on the bend vote. A lift-type majority gives SAFE or RISKY. Otherwise the cell shows what the model thought it was instead (for example, "standing").
+- It needs a calibration first, because the tilt-above-standing features use θ₀ from the Calibrate button.
+- To use a newly trained model, rerun `analysis/activity_classifier.ipynb`. It overwrites `model/activity_model.json`. Restart `live_demo.py` to load it.
