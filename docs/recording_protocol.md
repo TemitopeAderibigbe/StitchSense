@@ -1,4 +1,4 @@
-# Recording protocol: activity data (walking, lifting, bending)
+# Recording protocol: activity data (standing, walking, lifting, twisting)
 
 Used for the activity classifier (`analysis/activity_classifier.ipynb`). One continuous recording per person, about 3 minutes.
 
@@ -17,14 +17,13 @@ Leave about 2 s standing upright between steps, and between reps. Clear pauses m
 | # | Do this | Label |
 |---|---|---|
 | 1 | Start all phones and the video. **Stand still 5 s.** | `calibrate` (and `standing`) |
-| 2 | 3 quick body rotations (sync), then stand 3 s | not labeled |
+| 2 | **Twist the torso** side to side 3 times, feet planted (this is also the sync marker), then stand 3 s | `twisting` |
 | 3 | Walk to the bag (~5 m), stop, stand 2 s | `walking`, then `standing` |
 | 4 | **5 squat lifts**, the same way as the 11/5 trials | `squat_lift` |
 | 5 | Walk away and back (~5 m each way), stand 2 s | `walking`, `standing` |
 | 6 | **5 stoop lifts** | `stoop_lift` |
 | 7 | Walk away and back, stand 2 s | `walking`, `standing` |
-| 8 | *(optional)* **5 bends without lifting**: bend as if to pick something up, touch the floor, stand back up | `bend_no_lift` |
-| 9 | Stand still 3 s, stop the phones, then the video | `standing` |
+| 8 | Stand still 3 s, stop the phones, then the video | `standing` |
 
 If time allows, do the whole script twice per person. More people beats more reps per person, because the evaluation leaves one person out at a time.
 
