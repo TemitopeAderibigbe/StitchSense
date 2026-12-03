@@ -54,7 +54,7 @@ The bottom panel of the dashboard shows which phones it is hearing from and whic
 **Only turn on HTTP Push on the upper-back phone.** If several phones stream, the dashboard follows the first one that sends tilt data (it switches only if that phone goes quiet for 3 s), which might not be the upper back.
 To lock onto one phone, run `py live_demo.py --device <deviceId>` with the id shown in the dashboard's bottom panel. The upper-back iPhone 15 from the 11/5 trials is `a6ab44fa-d177-4db9-9ad8-77e2c0910f57`.
 
-Every push is also saved to `live_log_<date>.jsonl`, so a live run can still be analyzed later.
+Every push is also saved to `live_log_<date>.jsonl`, so a live run can still be analyzed later. `py log_to_csv.py <log> <folder>` turns a log into Sensor Logger-style CSVs for the analysis notebook.
 
 ## The rule (same as the offline analysis)
 
