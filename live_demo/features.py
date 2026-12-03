@@ -9,6 +9,8 @@ small set of numbers (features) from three sensors:
   tilt   angle of the phone's long axis from vertical (deg), from orientation or gravity
   acc    user acceleration magnitude (gravity removed), from the accelerometer
   gyro   rotation speed magnitude, from the gyroscope
+  twist  rotation about the vertical axis (gyroscope turned into the world frame with the
+         orientation), i.e. turning or twisting the torso left and right
 
 The classifier (a random forest trained in analysis/activity_classifier.ipynb) is saved as
 JSON and evaluated here with plain Python, so the live demo can use it without scikit-learn.
@@ -26,6 +28,8 @@ FEATURE_NAMES = [
     'tilt_speed_mean', 'tilt_speed_max',  # how fast the tilt changes (deg/s)
     'acc_mean', 'acc_std', 'acc_max', 'acc_cross_rate',  # cross_rate: mean crossings per s (steps)
     'gyro_mean', 'gyro_std', 'gyro_max',
+    'twist_rate_mean', 'twist_rate_max',  # rotation about the vertical axis (deg/s)
+    'twist_swing',                        # how far the heading swings within the window (deg)
 ]
 
 
@@ -38,6 +42,14 @@ def tilt_from_quaternion(qw, qx, qy, qz):
 def tilt_from_gravity(gx, gy, gz):
     n = math.sqrt(gx * gx + gy * gy + gz * gz) or 1.0
     return math.degrees(math.acos(max(-1.0, min(1.0, -gy / n))))
+
+
+def vertical_rotation(qw, qx, qy, qz, gx, gy, gz):
+    """Rotation rate about the world's vertical axis (rad/s): the phone's gyroscope reading
+    (device frame) rotated into the world frame with the orientation quaternion. Positive and
+    negative mean turning one way or the other."""
+    return (2.0 * (qx * qz - qw * qy) * gx + 2.0 * (qy * qz + qw * qx) * gy
+            + (1.0 - 2.0 * (qx * qx + qy * qy)) * gz)
 
 
 # ---------------------------------------------------------------- small stats helpers
@@ -56,11 +68,12 @@ def _slice(times, values, t0, t1):
     return times[i:j], values[i:j]
 
 
-def window_features(tilt_t, tilt_v, acc_t, acc_mag, gyro_t, gyro_mag, t_end, theta0,
+def window_features(tilt_t, tilt_v, acc_t, acc_mag, gyro_t, gyro_mag, twist_t, twist_v, t_end, theta0,
                     window_s=WINDOW_S, min_samples=20):
     """Features for the window [t_end - window_s, t_end) of ONE phone.
 
     tilt_t/tilt_v, acc_t/acc_mag, gyro_t/gyro_mag: sorted times (s) and values.
+    twist_t/twist_v: vertical rotation rate (rad/s, from vertical_rotation).
     theta0: the person's standing tilt (from calibration).
     Returns a list in FEATURE_NAMES order, or None if any sensor has too little data.
     """
@@ -68,8 +81,15 @@ def window_features(tilt_t, tilt_v, acc_t, acc_mag, gyro_t, gyro_mag, t_end, the
     tt, tv = _slice(tilt_t, tilt_v, t0, t_end)
     _, av = _slice(acc_t, acc_mag, t0, t_end)
     _, gv = _slice(gyro_t, gyro_mag, t0, t_end)
-    if len(tv) < min_samples or len(av) < min_samples or len(gv) < min_samples:
+    wt, wv = _slice(twist_t, twist_v, t0, t_end)
+    if len(tv) < min_samples or len(av) < min_samples or len(gv) < min_samples or len(wv) < min_samples:
         return None
+    # heading: add up the vertical rotation over the window; a twist swings it back and forth
+    heading, h = [0.0], 0.0
+    for k in range(1, len(wv)):
+        h += wv[k] * (wt[k] - wt[k - 1])
+        heading.append(h)
+    rates = [abs(math.degrees(r)) for r in wv]
     speeds = []
     for k in range(1, len(tv)):
         dt = tt[k] - tt[k - 1]
@@ -87,6 +107,7 @@ def window_features(tilt_t, tilt_v, acc_t, acc_mag, gyro_t, gyro_mag, t_end, the
         _mean(speeds) if speeds else 0.0, max(speeds) if speeds else 0.0,
         am, _std(av), max(av), crossings / window_s,
         _mean(gv), _std(gv), max(gv),
+        _mean(rates), max(rates), math.degrees(max(heading) - min(heading)),
     ]
 
 
