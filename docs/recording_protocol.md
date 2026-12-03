@@ -1,4 +1,4 @@
-# Recording protocol: activity data (standing, walking, lifting)
+# Recording protocol: activity data (standing, walking, lifting, twisting)
 
 Used for the activity classifier (`analysis/activity_classifier.ipynb`). One continuous recording per person, about 3 minutes.
 
@@ -17,7 +17,7 @@ Leave about 2 s standing upright between steps, and between reps. Clear pauses m
 | # | Do this | Label |
 |---|---|---|
 | 1 | Start all phones and the video. **Stand still 5 s.** | `calibrate` (and `standing`) |
-| 2 | 3 quick body rotations (sync), then stand 3 s | not labeled |
+| 2 | **Twist the torso** side to side 3 times, feet planted (this is also the sync marker), then stand 3 s | `twisting` |
 | 3 | Walk to the bag (~5 m), stop, stand 2 s | `walking`, then `standing` |
 | 4 | **5 squat lifts**, the same way as the 11/5 trials | `squat_lift` |
 | 5 | Walk away and back (~5 m each way), stand 2 s | `walking`, `standing` |

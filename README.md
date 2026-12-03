@@ -24,18 +24,20 @@ Four people, 43 scored lifts (21 squats, 22 stoops), labeled from the scripted l
 
 ## Part 2: activity classifier (in progress)
 
-Feedback from our TA and mentor: two activities make the task too easy. We're expanding to classify **continuous activity**, closer to how a worker actually moves: `standing`, `walking`, `squat_lift` and `stoop_lift`. (We dropped bending without lifting: a back-mounted phone measures posture, not load, so it can't tell whether the hands hold anything.) A single angle cutoff can't separate these, so [`analysis/activity_classifier.ipynb`](analysis/activity_classifier.ipynb) trains a random forest on 2-second windows of tilt, acceleration and rotation, evaluated with LOSO against the part 1 rule as a baseline.
+Feedback from our TA and mentor: two activities make the task too easy. We're expanding to classify **continuous activity**, closer to how a worker actually moves: `standing`, `walking`, `squat_lift`, `stoop_lift` and `twisting` (twisting the torso side to side, a known back-injury risk). We dropped bending without lifting: a back-mounted phone measures posture, not load, so it can't tell whether the hands hold anything. A single angle cutoff can't separate these, so [`analysis/activity_classifier.ipynb`](analysis/activity_classifier.ipynb) trains a random forest on 2-second windows of tilt, acceleration, rotation and rotation about the vertical axis, evaluated with LOSO against the threshold rule as a baseline.
 
 Status (11/5 trials plus Chamon's and Temmy's 12/3 live-demo sessions):
 
 | | Threshold rule (55°) | Random forest (upper back, LOSO) |
 |---|---|---|
-| Lifts judged safe/risky correctly | **47 / 47** | 44 / 47 |
-| 2-second windows with the right activity | 66% | **82%** |
+| Lifts judged safe/risky correctly | **47 / 47** | 45 / 47 |
+| 2-second windows with the right activity | 59% | **93.5%** |
 
-- **The rule is better at judging risk; the classifier is better at recognizing the activity.** The rule can't say "walking" at all. So the live demo uses each for what it's good at: the rule gives the SAFE/RISKY verdict, and the classifier shows the current activity.
-- **Walking** now comes from two people. Chamon's walking is recognized by a model that learned walking only from Temmy (100% of his windows). The reverse is weaker (about half of Temmy's walking windows), so more people walking will help.
-- **Weak spots:** Temmy's 12/3 squats lean further than anyone else's and get mistaken for stoops when he's held out, and a stoop held for several seconds can look like a squat.
+Per activity (random forest, LOSO): standing 96%, walking 87%, squat lift 95%, stoop lift 96%, twisting 98%.
+
+- **The rule is better at judging risk; the classifier is better at recognizing the activity.** The rule can't say "walking" or "twisting" at all. So the live demo uses each for what it's good at: the rule gives the SAFE/RISKY verdict, and the classifier shows the current activity. It also stops twisting and walking from throwing off the standing angle the rule depends on.
+- **Twisting** comes from Chamon, Morgan and Temmy: the sync rotations at the start of the 11/5 trials, checked on video. **Walking** comes from Chamon and Temmy (12/3).
+- **Weak spots:** some of Chamon's walking turns look like twisting; Temmy's 12/3 squats lean far enough to be mistaken for stoops when he's held out.
 - **Next:** walking from more people ([protocol](docs/recording_protocol.md)). A live session becomes training data with `live_demo/log_to_csv.py`.
 
 ## Method

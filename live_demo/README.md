@@ -68,7 +68,8 @@ Each lift appears about one batch (around 1 s) after you start standing back up.
 ## The activity classifier
 
 - Every 0.5 s, the last 2 s of upper-back data becomes 16 features (tilt, tilt above standing, tilt speed, acceleration and rotation statistics: see `features.py`) and goes through the random forest.
-- The "Current activity" panel shows the majority of the last 3 windows, with the forest's confidence for each activity.
+- The "Current activity" panel shows the majority of the last 3 windows, with the forest's confidence for each activity: standing, walking, squat lift, stoop lift, twisting.
+- While the classifier says twisting or walking, the rule doesn't update its standing angle from those low points, because they aren't upright standing. Without this, a twist right before a lift could make the lift look deeper than it was.
 - For each lift, the windows centered on the bend vote. A lift-type majority gives SAFE or RISKY. Otherwise the cell shows what the model thought it was instead (for example, "standing").
 - It needs a calibration first, because the tilt-above-standing features use θ₀ from the Calibrate button.
 - To use a newly trained model, rerun `analysis/activity_classifier.ipynb`. It overwrites `model/activity_model.json`. Restart `live_demo.py` to load it.
