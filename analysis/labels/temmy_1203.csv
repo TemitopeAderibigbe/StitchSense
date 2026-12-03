@@ -1,0 +1,13 @@
+start_s,end_s,activity
+57.0,60.5,calibrate
+35.5,39.0,standing
+57.0,60.5,standing
+93.0,95.5,standing
+45.0,56.0,walking
+69.0,80.0,walking
+118.0,137.5,walking
+141.5,149.0,walking
+41.81,43.67,squat_lift
+64.86,66.53,squat_lift
+84.16,87.1,stoop_lift
+99.62,105.93,stoop_lift
