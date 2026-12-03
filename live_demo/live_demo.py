@@ -55,6 +55,7 @@ class LiftDetector:
         self.theta0 = None           # current standing angle used for decisions
         self.calib = None            # standing angle from the 3 s calibration
         self.valleys = []            # upright moments between lifts
+        self.freeze_baseline = False # set while the classifier says twisting/walking: dips then aren't standing
         self.reset_tracking()
         self.lifts = []
 
@@ -71,6 +72,9 @@ class LiftDetector:
     def _update_baseline(self, valley):
         # After calibrating, keep theta0 honest: median of the last 5 upright moments between lifts
         # (the same definition the offline analysis uses). Falls back to the calibration value.
+        # While the person is twisting or walking, low points aren't upright standing, so skip them.
+        if self.freeze_baseline:
+            return
         self.valleys.append(valley)
         recent = self.valleys[-5:]
         if len(recent) >= 2:
@@ -147,8 +151,18 @@ class State:
             pts.sort()
             acc = sorted((float(i['time']) / 1e9, F.magnitude(i['values']['x'], i['values']['y'], i['values']['z']))
                          for i in items if str(i.get('name', '')).lower() == 'accelerometer')
-            gyr = sorted((float(i['time']) / 1e9, F.magnitude(i['values']['x'], i['values']['y'], i['values']['z']))
-                         for i in items if str(i.get('name', '')).lower() == 'gyroscope')
+            gyr_items = sorted((i for i in items if str(i.get('name', '')).lower() == 'gyroscope'), key=lambda i: float(i['time']))
+            gyr = [(float(i['time']) / 1e9, F.magnitude(i['values']['x'], i['values']['y'], i['values']['z'])) for i in gyr_items]
+            # twist: rotation about the vertical axis needs the orientation at the same moment
+            quats = {int(i['time']): i['values'] for i in orient}
+            last_q = orient[-1]['values'] if orient else None
+            twist = []
+            for i in gyr_items:
+                q = quats.get(int(i['time']), last_q)
+                if q is not None:
+                    v = i['values']
+                    twist.append((float(i['time']) / 1e9,
+                                  F.vertical_rotation(q['qw'], q['qx'], q['qy'], q['qz'], v['x'], v['y'], v['z'])))
             info['n'] += len(pts)
             if pts:
                 info['last_data'] = now
@@ -177,6 +191,7 @@ class State:
                             self.calib_warning = (f'calibration not steady (moved {spread:.0f} deg): '
                                                   'stand still and press Calibrate again') if spread > CALIB_MAX_SPREAD else None
                         self.calib_until = None
+                self.det.freeze_baseline = self.activity in ('twisting', 'walking')
                 lift = self.det.update(t, th)
                 if lift:
                     lift['t_rel'] = round(lift['time'] - self.t_first, 1)
@@ -185,18 +200,18 @@ class State:
                 while self.samples and self.samples[0][0] < cut:
                     self.samples.pop(0)
             if self.model is not None:
-                self._add_model_data(pts, acc, gyr)
+                self._add_model_data(pts, acc, gyr, twist)
                 self._classify_windows()
 
     # ------------------------------------------------------------ activity classifier
     def _reset_model_buffers(self):
-        self.buf = {'tilt': ([], []), 'acc': ([], []), 'gyro': ([], [])}   # (times, values)
+        self.buf = {'tilt': ([], []), 'acc': ([], []), 'gyro': ([], []), 'twist': ([], [])}   # (times, values)
         self.next_end = None             # end time of the next window to classify
         self.preds = []                  # (window end, activity, probabilities)
         self.activity = None
 
-    def _add_model_data(self, pts, acc, gyr):
-        for key, new in (('tilt', pts), ('acc', acc), ('gyro', gyr)):
+    def _add_model_data(self, pts, acc, gyr, twist):
+        for key, new in (('tilt', pts), ('acc', acc), ('gyro', gyr), ('twist', twist)):
             ts, vs = self.buf[key]
             for t, v in new:
                 if not ts or t > ts[-1]:
@@ -211,14 +226,15 @@ class State:
         if self.det.calib is None or self.calib_until is not None:
             return                                   # the model needs a calibrated standing angle
         ends = [self.buf[k][0][-1] for k in self.buf if self.buf[k][0]]
-        if len(ends) < 3:
-            return                                   # this phone isn't sending all three sensors
+        if len(ends) < 4:
+            return                                   # needs orientation, accelerometer and gyroscope
         latest = min(ends)
         if self.next_end is None:
             self.next_end = latest
         while self.next_end <= latest:
-            (tt, tv), (at, av), (gt, gv) = self.buf['tilt'], self.buf['acc'], self.buf['gyro']
-            f = F.window_features(tt, tv, at, av, gt, gv, self.next_end, self.det.calib)
+            (tt, tv), (at, av), (gt, gv), (wt, wv) = (self.buf['tilt'], self.buf['acc'],
+                                                      self.buf['gyro'], self.buf['twist'])
+            f = F.window_features(tt, tv, at, av, gt, gv, wt, wv, self.next_end, self.det.calib)
             if f is not None:
                 label, probs = self.model.predict(f)
                 self.preds.append((self.next_end, label, probs))
