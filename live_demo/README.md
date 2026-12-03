@@ -4,7 +4,7 @@ The upper-back phone streams to a laptop over Wi-Fi. The laptop classifies each 
 You only need Python 3.8 or newer on the laptop. Nothing else to install.
 
 It runs two classifiers side by side:
-- **Threshold rule:** bend past standing ≥ 50° = risky. This is the main SAFE/RISKY verdict.
+- **Threshold rule:** bend past standing ≥ 55° = risky. This is the main SAFE/RISKY verdict. (It was 50°; raised on 12/3 after Temmy's squats bent about 50° past standing. See step 7b of the classifier notebook.)
 - **Activity classifier:** the random forest from `analysis/activity_classifier.ipynb`, saved in `model/activity_model.json`. It shows the current activity and its own call for every lift. It runs in plain Python (`features.py`), so there's still nothing to install. Use `--no-model` to turn it off.
 
 **Windows:** type `py` instead of `python3` in every command below (for example `py live_demo.py`).
@@ -61,7 +61,7 @@ Every push is also saved to `live_log_<date>.jsonl`, so a live run can still be 
 - theta = upper-back tilt from vertical = arccos(2(qy·qz + qw·qx)), or arccos(−gy/|g|) from gravity
 - theta0 = standing angle: set by Calibrate, then kept up to date as the median of the last 5 upright moments between lifts
 - A lift is a peak at least 10° above the valleys around it and at least 15° above theta0
-- rise = peak − theta0. If rise ≥ 50°, the lift is RISKY (stoop). Otherwise it is SAFE (squat)
+- rise = peak − theta0. If rise ≥ 55°, the lift is RISKY (stoop). Otherwise it is SAFE (squat)
 
 Each lift appears about one batch (around 1 s) after you start standing back up.
 

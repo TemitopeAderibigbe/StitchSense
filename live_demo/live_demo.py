@@ -16,7 +16,7 @@ How it decides (same rule as our offline analysis):
   a lift    = a peak that rises >= 10 deg above the valleys around it (prominence)
               and >= 15 deg above theta0
   rise      = peak - theta0
-  rise >= 50 deg  -> RISKY (stoop)   else  -> SAFE (squat)
+  rise >= 55 deg  -> RISKY (stoop)   else  -> SAFE (squat)
 
 Activity classifier (optional, on by default when model/activity_model.json exists):
   every 0.5 s the last 2 s of upper-back data (tilt, acceleration, rotation) is turned into
@@ -32,7 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import features as F   # shared with the analysis notebook
 
-THRESHOLD = 50.0    # deg above standing -> risky
+THRESHOLD = 55.0    # deg above standing -> risky (was 50; raised 12/3, see analysis/activity_classifier.ipynb step 7b)
 MIN_RISE = 15.0     # deg above standing to count as a lift at all
 PROMINENCE = 10.0   # deg the angle must drop after a peak (and rise after a valley)
 CALIB_SECONDS = 3.0

@@ -18,6 +18,7 @@ Four people, 43 scored lifts (21 squats, 22 stoops), labeled from the scripted l
 - **43 / 43** lifts classified correctly with a single rule on the upper-back phone.
 - **43 / 43** in a leave-one-subject-out (LOSO) check: the threshold is chosen from three people and tested on the fourth.
 - Squats bend at most **44°** past each person's standing angle and stoops at least **60°**. The cutoff, **50°**, sits in the middle of that gap.
+- **Update (12/3):** Temmy's later squats bent about 50° past standing, so the threshold is now **55°**, the midpoint between the highest squat (50.4°) and the lowest stoop (58.9°). At 55° all 47 lifts across six recordings are correct; 50° gets 45 and 60° gets 46.
 
 ![Bend above standing for every lift, four people](docs/figures/fig4_across_people.png)
 
@@ -25,17 +26,24 @@ Four people, 43 scored lifts (21 squats, 22 stoops), labeled from the scripted l
 
 Feedback from our TA and mentor: two activities make the task too easy. We're expanding to classify **continuous activity**, closer to how a worker actually moves: `standing`, `walking`, `squat_lift`, `stoop_lift`, and (exploratory) `bend_no_lift`. A single angle cutoff can't separate these, so [`analysis/activity_classifier.ipynb`](analysis/activity_classifier.ipynb) trains a random forest on 2-second windows of tilt, acceleration and rotation, evaluated with LOSO against the part 1 rule as a baseline.
 
-Status with the current data (11/5 trials plus one walking sample from Chamon, recorded through the live demo on 12/3):
-- Upper-back random forest: **43 / 43** lifts correct (LOSO). On standing, squat and stoop, the threshold rule is just as good, because those three are easy to separate.
-- Walking is now in the model, so the live demo recognizes it. It can't be validated yet: with only one person's walking, LOSO has no other walking to learn from. More people walking, plus bending without lifting, are next ([protocol](docs/recording_protocol.md)).
-- The live demo runs the exported model alongside the rule. A live session can be added as training data with `live_demo/log_to_csv.py`.
+Status (11/5 trials plus Chamon's and Temmy's 12/3 live-demo sessions):
+
+| | Threshold rule (55°) | Random forest (upper back, LOSO) |
+|---|---|---|
+| Lifts judged safe/risky correctly | **47 / 47** | 44 / 47 |
+| 2-second windows with the right activity | 66% | **82%** |
+
+- **The rule is better at judging risk; the classifier is better at recognizing the activity.** The rule can't say "walking" at all. So the live demo uses each for what it's good at: the rule gives the SAFE/RISKY verdict, and the classifier shows the current activity.
+- **Walking** now comes from two people. Chamon's walking is recognized by a model that learned walking only from Temmy (100% of his windows). The reverse is weaker (about half of Temmy's walking windows), so more people walking will help.
+- **Weak spots:** Temmy's 12/3 squats lean further than anyone else's and get mistaken for stoops when he's held out, and a stoop held for several seconds can look like a squat.
+- **Next:** more people walking, and bending without lifting ([protocol](docs/recording_protocol.md)). A live session becomes training data with `live_demo/log_to_csv.py`.
 
 ## Method
 
 1. **Tilt angle.** From each orientation sample, θ = arccos(2(q<sub>y</sub>q<sub>z</sub> + q<sub>w</sub>q<sub>x</sub>)), the angle between the phone's long axis and vertical. We don't use the app's pitch angle, which is unreliable with the phone upright (gimbal lock).
 2. **Standing angle θ₀.** Each person's upright angle, the median θ at the moments between lifts. In the live demo, it is first set by a 3-second Calibrate.
 3. **Lifts.** Peaks in θ with at least 10° prominence that rise at least 15° above θ₀.
-4. **Decision.** Bend Δθ = peak − θ₀. If **Δθ ≥ 50°**, the lift is **risky (stoop)**. Otherwise it is **safe (squat)**.
+4. **Decision.** Bend Δθ = peak − θ₀. If **Δθ ≥ 55°**, the lift is **risky (stoop)**. Otherwise it is **safe (squat)**. (50° in the part 1 analysis; raised on 12/3.)
 
 ![Method](docs/figures/fig2_method_formulas.png)
 ![Decision logic](docs/figures/fig5_decision_logic.png)
@@ -67,9 +75,9 @@ For a live run, point Sensor Logger's HTTP Push at the URL `live_demo.py` prints
 
 ## Limitations
 
-- The activity classifier has walking from only one person, and no bending without lifting yet.
+- The activity classifier has walking from two people and no bending without lifting yet.
 
-- Four people so far. At the edges the margins are a few degrees, so more participants will show whether 50° holds.
+- Four people so far. At the edges the margins are only about 4°, so more participants will show whether 55° holds.
 - In the recorded trials a teammate held the back phones in place by hand. Testing in the loose vest is next.
 - Lift windows and labels are set by hand per trial.
 - A deep bag put-down is a real stoop, so it is flagged risky. Put-downs are excluded from the accuracy numbers.

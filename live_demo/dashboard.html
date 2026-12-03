@@ -60,7 +60,7 @@
 <main>
   <section class="card">
     <canvas id="chart" width="1200" height="360" aria-label="Upper-back tilt over the last 20 seconds"></canvas>
-    <div class="legend">Black line: upper-back tilt from vertical (°). Dotted: your standing angle θ₀. Dashed: risk line θ₀ + 50°.</div>
+    <div class="legend">Black line: upper-back tilt from vertical (°). Dotted: your standing angle θ₀. Dashed: risk line θ₀ + <span id="thr">55</span>°.</div>
   </section>
   <section>
     <div id="activity" class="card" hidden>
@@ -74,7 +74,7 @@
       <div>Risky lifts<b id="nrisk">0</b></div>
     </div>
     <div class="card" style="margin-top:12px">
-      <table><thead><tr><th>#</th><th>Rule (50°)</th><th id="modelhead" hidden>Classifier</th><th>Bend</th></tr></thead><tbody id="lifts"></tbody></table>
+      <table><thead><tr><th>#</th><th>Rule (<span id="thr2">55</span>°)</th><th id="modelhead" hidden>Classifier</th><th>Bend</th></tr></thead><tbody id="lifts"></tbody></table>
     </div>
   </section>
   <section class="card" style="grid-column:1/-1">
@@ -121,6 +121,7 @@ async function tick() {
     const s = await (await fetch('/state')).json();
     $('status').textContent = s.status + (s.theta != null ? `  ·  θ = ${s.theta.toFixed(0)}°` : '');
     draw(s);
+    $('thr').textContent = $('thr2').textContent = s.threshold.toFixed(0);
     const lifts = s.lifts;
     $('nsafe').textContent = lifts.filter(l => l.label === 'SAFE').length;
     $('nrisk').textContent = lifts.filter(l => l.label === 'RISKY').length;
