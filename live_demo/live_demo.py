@@ -17,9 +17,20 @@ How it decides (same rule as our offline analysis):
               and >= 15 deg above theta0
   rise      = peak - theta0
   rise >= 50 deg  -> RISKY (stoop)   else  -> SAFE (squat)
+
+Activity classifier (optional, on by default when model/activity_model.json exists):
+  every 0.5 s the last 2 s of upper-back data (tilt, acceleration, rotation) is turned into
+  the same features used in analysis/activity_classifier.ipynb and classified by the exported
+  random forest (plain Python, see features.py). The dashboard shows the current activity and,
+  for every lift, the model's call next to the threshold rule's call.
 """
-import argparse, json, math, os, socket, statistics, threading, time
+import argparse, json, math, os, socket, statistics, sys, threading, time
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import features as F   # shared with the analysis notebook
 
 THRESHOLD = 50.0    # deg above standing -> risky
 MIN_RISE = 15.0     # deg above standing to count as a lift at all
@@ -28,16 +39,13 @@ CALIB_SECONDS = 3.0
 CALIB_MAX_SPREAD = 10.0   # deg: if the angle moves more than this while calibrating, warn
 SWITCH_AFTER_SILENT_S = 3.0  # follow another phone if the current one sends no tilt data for this long
 WINDOW_SECONDS = 20.0
+MODEL_BUFFER_S = 8.0      # seconds of tilt/acc/gyro kept for the classifier
+LIFT_LABELS = {'stoop_lift': 'RISKY', 'squat_lift': 'SAFE'}
 
 
 # ---------------------------------------------------------------- the math
-def tilt_from_quaternion(qw, qx, qy, qz):
-    uz = 2.0 * (qy * qz + qw * qx)            # vertical part of the phone's long (y) axis
-    return math.degrees(math.acos(max(-1.0, min(1.0, uz))))
-
-def tilt_from_gravity(gx, gy, gz):
-    n = math.sqrt(gx * gx + gy * gy + gz * gz) or 1.0
-    return math.degrees(math.acos(max(-1.0, min(1.0, -gy / n))))
+tilt_from_quaternion = F.tilt_from_quaternion   # arccos( 2*(qy*qz + qw*qx) )
+tilt_from_gravity = F.tilt_from_gravity         # arccos( -gy / |g| )
 
 
 class LiftDetector:
@@ -96,8 +104,10 @@ class LiftDetector:
 
 # ---------------------------------------------------------------- shared state
 class State:
-    def __init__(self, device=None, log_path=None):
+    def __init__(self, device=None, log_path=None, model=None):
         self.lock = threading.Lock()
+        self.model = model               # features.ForestModel or None
+        self._reset_model_buffers()
         self.det = LiftDetector()
         self.device = device             # deviceId being classified
         self.pinned = device is not None # True when chosen with --device
@@ -135,6 +145,10 @@ class State:
                     v = i['values']
                     pts.append((float(i['time']) / 1e9, tilt_from_gravity(v['x'], v['y'], v['z'])))
             pts.sort()
+            acc = sorted((float(i['time']) / 1e9, F.magnitude(i['values']['x'], i['values']['y'], i['values']['z']))
+                         for i in items if str(i.get('name', '')).lower() == 'accelerometer')
+            gyr = sorted((float(i['time']) / 1e9, F.magnitude(i['values']['x'], i['values']['y'], i['values']['z']))
+                         for i in items if str(i.get('name', '')).lower() == 'gyroscope')
             info['n'] += len(pts)
             if pts:
                 info['last_data'] = now
@@ -146,6 +160,7 @@ class State:
                     self.device = dev
                     self.samples, self.t_first = [], None
                     self.det, self.calib_until, self.calib_warning = LiftDetector(), None, None
+                    self._reset_model_buffers()
             if dev != self.device:
                 return
             for t, th in pts:
@@ -169,6 +184,61 @@ class State:
                 cut = self.samples[-1][0] - WINDOW_SECONDS
                 while self.samples and self.samples[0][0] < cut:
                     self.samples.pop(0)
+            if self.model is not None:
+                self._add_model_data(pts, acc, gyr)
+                self._classify_windows()
+
+    # ------------------------------------------------------------ activity classifier
+    def _reset_model_buffers(self):
+        self.buf = {'tilt': ([], []), 'acc': ([], []), 'gyro': ([], [])}   # (times, values)
+        self.next_end = None             # end time of the next window to classify
+        self.preds = []                  # (window end, activity, probabilities)
+        self.activity = None
+
+    def _add_model_data(self, pts, acc, gyr):
+        for key, new in (('tilt', pts), ('acc', acc), ('gyro', gyr)):
+            ts, vs = self.buf[key]
+            for t, v in new:
+                if not ts or t > ts[-1]:
+                    ts.append(t); vs.append(v)
+            cut = ts[-1] - MODEL_BUFFER_S if ts else 0
+            k = 0
+            while k < len(ts) and ts[k] < cut:
+                k += 1
+            del ts[:k]; del vs[:k]
+
+    def _classify_windows(self):
+        if self.det.calib is None or self.calib_until is not None:
+            return                                   # the model needs a calibrated standing angle
+        ends = [self.buf[k][0][-1] for k in self.buf if self.buf[k][0]]
+        if len(ends) < 3:
+            return                                   # this phone isn't sending all three sensors
+        latest = min(ends)
+        if self.next_end is None:
+            self.next_end = latest
+        while self.next_end <= latest:
+            (tt, tv), (at, av), (gt, gv) = self.buf['tilt'], self.buf['acc'], self.buf['gyro']
+            f = F.window_features(tt, tv, at, av, gt, gv, self.next_end, self.det.calib)
+            if f is not None:
+                label, probs = self.model.predict(f)
+                self.preds.append((self.next_end, label, probs))
+                del self.preds[:-60]
+                recent = [p[1] for p in self.preds[-3:]]
+                self.activity = Counter(recent).most_common(1)[0][0]   # majority of the last 3 windows
+            self.next_end += F.STEP_S
+        # the model's call for each lift: vote of the windows centred on the bend
+        for lift in self.det.lifts:
+            if 'model' in lift or latest < lift['time'] + 1.0:
+                continue
+            votes = [lab for end, lab, _ in self.preds
+                     if lift['time'] - 1.5 <= end - F.WINDOW_S / 2 <= lift['time'] + 1.0]
+            lift_votes = [v for v in votes if v in LIFT_LABELS]
+            if lift_votes:
+                call = Counter(lift_votes).most_common(1)[0][0]
+                lift['model'], lift['model_label'] = LIFT_LABELS[call], call
+            else:
+                lift['model'] = 'NOT A LIFT' if votes else 'NO DATA'
+                lift['model_label'] = Counter(votes).most_common(1)[0][0] if votes else None
 
     def calibrate(self):
         with self.lock:
@@ -178,6 +248,7 @@ class State:
             self.calib_until = now + CALIB_SECONDS
             self.calib_vals = []
             self.det = LiftDetector()       # fresh run: clears the lift list
+            self.preds, self.next_end, self.activity = [], None, None
             return True
 
     def snapshot(self):
@@ -196,6 +267,13 @@ class State:
                 'devices': {k: {'source': v['source'], 'n': v['n'], 'age_s': round(time.time() - v['last_seen'], 1)}
                             for k, v in self.devices.items()},
                 'payload_names': self.last_payload_names,
+                'model': None if self.model is None else {
+                    'classes': self.model.classes,
+                    'activity': self.activity,
+                    'probs': dict(zip(self.model.classes, [round(p, 3) for p in self.preds[-1][2]])) if self.preds else {},
+                    'waiting_for': None if self.det.calib is not None else 'calibration',
+                    'sensors': {k: bool(v[0]) for k, v in self.buf.items()},
+                },
             }
 
 
@@ -255,8 +333,17 @@ if __name__ == '__main__':
     ap.add_argument('--port', type=int, default=8000)
     ap.add_argument('--device', help='deviceId of the upper-back phone (default: first phone that pushes)')
     ap.add_argument('--log', default=time.strftime('live_log_%Y%m%d_%H%M%S.jsonl'), help='raw payload log file')
+    ap.add_argument('--model', default=os.path.join(HERE, 'model', 'activity_model.json'),
+                    help='activity model exported by analysis/activity_classifier.ipynb')
+    ap.add_argument('--no-model', action='store_true', help='threshold rule only')
     a = ap.parse_args()
-    state = State(device=a.device, log_path=a.log)
+    model = None
+    if not a.no_model and os.path.exists(a.model):
+        model = F.ForestModel.load(a.model)
+        print(f'Activity model loaded: {", ".join(model.classes)}')
+    elif not a.no_model:
+        print(f'No activity model at {a.model}: running the threshold rule only')
+    state = State(device=a.device, log_path=a.log, model=model)
     srv = ThreadingHTTPServer(('0.0.0.0', a.port), make_handler(state))
     print(f'Dashboard:  http://localhost:{a.port}')
     for ip in local_ips() or ['<your-laptop-ip>']:
